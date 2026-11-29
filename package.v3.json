@@ -78,5 +78,19 @@
     "history": {
       "v1.0.0": "初始版本：事件驱动刷新企微可信 IP + 探针验证 + 降级群机器人"
     }
+  },
+  "keepfrdsstats": {
+    "name": "朋友站点数据",
+    "description": "抓取 PT@KEEPFRDS 个人页（做种数是 userbar 里的裸数字），补齐 MP 站点数据里缺失/为 0 的做种数等字段",
+    "labels": "站点管理",
+    "version": "1.0.0",
+    "icon": "mdi-account-sync",
+    "author": "local",
+    "level": 1,
+    "system_version": ">=3.0.0",
+    "v3": true,
+    "history": {
+      "v1.0.0": "初始版本：个人页解析 + 写回 siteuserdata + SiteRefreshed 补写"
+    }
   }
 }
