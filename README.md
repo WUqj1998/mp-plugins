@@ -13,7 +13,7 @@
 | `sitedailystatisticmodern` | 站点每日数据统计(本地版) | 4.2 | Xiang `SiteDailyStatistic` 4.0（xiangt920/MoviePilot-Plugins） | 每日汇总各 PT 站的做种/下载/分享率等数据。**本地定制：①「关注站点」多选，仅通知勾选站点；②增量基线持久化——站点缺日/采集失败时用上次有效累计值做基线；4.2 起采集失败写下的 0 值脏行不再当基线（否则恢复后当日增量=站点历史累计），并修正快照兜底读取时机；③今日无数据不再消失、累计回退记 0、23:59 补行逐站点隔离。** |
 | `webdavbackupmodern` | WebDAV备份(魔改) | 2.0.3 | 官方 `WebDAVBackup` 2.0.2（InfinityPacer/MoviePilot-Plugins） | 定时把 MP V3 数据库一致性备份制品传到 WebDAV。**本地定制：新增「上传超时（秒）」配置（默认 300，最小 10），传入 webdav3 客户端的 `webdav_timeout`。** 官方版固定用该库默认 30s，慢速 WebDAV（天翼云 OpenList 实测 0.33 MB/s、26MB dump 需 82s）下每天上传必超时，异地副本会静默缺失一个月。 |
 | `stunnotifyguard` | STUN 通知守卫 | 1.0.0 | 自研（无上游） | 接收 lucky 的 STUN 全局 Webhook：先用**本机实测出口 IP**（不用事件里的地址，面板测试会送假地址）刷新企微应用可信 IP，再用「给不存在 userid 发消息」的探针判定白名单是否生效（60020=未生效），验证通过后推送；超时或推送失败降级走企微群机器人。解决公网出口 IP 变化时 STUN 通知因 60020 被拒、转发层吞异常、发送端不重试而静默丢失的问题。 |
-| `keepfrdsstats` | 朋友站点数据 | 1.0.0 | 自研（无上游） | 抓 PT@KEEPFRDS 个人页补 MP 缺失字段。该站 userbar 的做种数是**裸数字**（`下载量： 1.000 TiB | 456 0` = 做种 456 / 下载中 0，前面没有「做种」标签），MP 自带解析器取不到，`siteuserdata.seeding` 长期是 0（实测本地 SeedStats 同样是 456）。插件抓首页拿 uid → 抓 `userdetails.php?id=` → 解析分享率/上传/下载/做种/魔力/做种率/注册日期 → 写回 siteuserdata 当日行；并监听 `SiteRefreshed`，MP 每次刷新把 seeding 覆写成 0 后立刻补回。cookie 直接用 MP 里该站点的配置。 |
+| `keepfrdsstats` | 朋友站点数据 | 1.0.1 | 自研（无上游） | 抓 PT@KEEPFRDS 个人页补 MP 缺失字段。该站 userbar 的做种数是**裸数字**（`下载量： 1.000 TiB | 456 0` = 做种 456 / 下载中 0，前面没有「做种」标签），MP 自带解析器取不到，`siteuserdata.seeding` 长期是 0（实测本地 SeedStats 同样是 456）。插件抓首页拿 uid → 抓 `userdetails.php?id=` → 解析分享率/上传/下载/做种/魔力/做种率/注册日期 → 写回 siteuserdata 当日行；并监听 `SiteRefreshed`，MP 每次刷新把 seeding 覆写成 0 后立刻补回。cookie 直接用 MP 里该站点的配置。**v1.0.1：改为每天 8:00 抓取一次（原 30 分钟），MP 全站刷新后按缓存补写做种数，不额外发请求。** |
 
 **V2 线存档**（`plugins.v2/` + `package.v2.json`）
 

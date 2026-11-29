@@ -122,7 +122,7 @@ class keepfrdsstats(_PluginBase):
     plugin_name = "朋友站点数据"
     plugin_desc = "抓取 PT@KEEPFRDS 个人页（含做种数裸数字），补齐 MP 站点数据里缺失/为 0 的字段"
     plugin_icon = "mdi-account-sync"
-    plugin_version = "1.0.0"
+    plugin_version = "1.0.1"
     plugin_author = "local"
     plugin_config_prefix = "keepfrdsstats_"
     plugin_order = 40
@@ -134,7 +134,7 @@ class keepfrdsstats(_PluginBase):
     _base_url: str = "https://pt.keepfrds.com"   # 实际抓取的站点地址
     _site_name: str = "朋友"
     _uid: str = ""
-    _interval: int = 30
+    _hour: int = 8            # 每天几点抓一次（抓取/外部请求一天只这一次）
     _write_mp: bool = True
     _notify: bool = False
 
@@ -151,16 +151,16 @@ class keepfrdsstats(_PluginBase):
             self._site_name = (config.get("site_name") or "朋友").strip()
             self._uid = str(config.get("uid") or "").strip()
             try:
-                self._interval = max(5, int(config.get("interval") or 30))
+                self._hour = min(23, max(0, int(config.get("hour", 8))))
             except (TypeError, ValueError):
-                self._interval = 30
+                self._hour = 8
             self._write_mp = bool(config.get("write_mp", True))
             self._notify = bool(config.get("notify", False))
         self._last = self.get_data("latest") or {}
         if self._enabled:
             # 启动即确认一次配置可用（失败只记日志，不阻塞启用）
-            logger.info(f"【{self.plugin_name}】已启用：{self._domain}，每 {self._interval} 分钟刷新，"
-                        f"写回 MP={'开' if self._write_mp else '关'}")
+            logger.info(f"【{self.plugin_name}】已启用：{self._domain}，每天 {self._hour}:00 抓取一次，"
+                        f"写回 MP={'开' if self._write_mp else '关'}（MP 刷新后按缓存补写）")
 
     def get_state(self) -> bool:
         return self._enabled
@@ -273,7 +273,8 @@ class keepfrdsstats(_PluginBase):
     @eventmanager.register(EventType.SiteRefreshed)
     def on_site_refreshed(self, event: Event):
         """
-        MP 每次站点数据刷新都会把朋友站的 seeding 覆写成 0 —— 刷新一结束就补一次。
+        MP 每次站点数据刷新都会把朋友站的 seeding 覆写成 0 —— 刷新一结束就用**上次抓到的数据**补写。
+        这里**不发外部请求**（抓取频率是每天一次），只把缓存值写回；没有缓存才退化成抓一次。
         只处理批量刷新（site_id == '*'），单站刷新与我们无关。
         """
         if not self._enabled or not self._write_mp:
@@ -281,19 +282,26 @@ class keepfrdsstats(_PluginBase):
         data = event.event_data or {}
         if data.get("site_id") != "*":
             return
-        logger.info(f"【{self.plugin_name}】检测到站点数据刷新完成，补写朋友站做种数")
-        self._bg_refresh()
+        last = self._last or {}
+        if not last.get("username"):
+            logger.info(f"【{self.plugin_name}】暂无抓取缓存，补写时改为现场抓一次")
+            self._bg_refresh()
+            return
+        msg = self._write_userdata(last)
+        logger.info(f"【{self.plugin_name}】站点数据刷新完成，用缓存补写做种数 "
+                    f"{last.get('seeding')}：{msg}")
 
     # ------------------------------------------------------------ 定时服务
     def get_service(self) -> List[Dict[str, Any]]:
-        if not self._enabled or self._interval <= 0:
+        """每天抓一次（用户 2026-11-29 要求：做种数一天一次足够，不必高频抓站点）。"""
+        if not self._enabled:
             return []
         return [{
-            "id": f"{self.__class__.__name__}Refresh",
-            "name": f"{self.plugin_name}定时刷新",
-            "trigger": "interval",
+            "id": f"{self.__class__.__name__}Daily",
+            "name": f"{self.plugin_name}每日抓取",
+            "trigger": CronTrigger.from_crontab(f"0 {self._hour} * * *"),
             "func": self.refresh,
-            "kwargs": {"minutes": self._interval},
+            "kwargs": {},
         }]
 
     def stop_service(self) -> None:
@@ -317,7 +325,7 @@ class keepfrdsstats(_PluginBase):
 
     def get_status(self) -> Dict[str, Any]:
         return {"last": self._last, "enabled": self._enabled, "domain": self._domain,
-                "base_url": self._base_url, "interval": self._interval,
+                "base_url": self._base_url, "hour": self._hour,
                 "write_mp": self._write_mp}
 
     # ------------------------------------------------------------ 表单
@@ -331,8 +339,8 @@ class keepfrdsstats(_PluginBase):
                     {"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
                         {"component": "VSwitch", "props": {"model": "write_mp", "label": "写回 MP 站点数据"}}]},
                     {"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
-                        {"component": "VTextField", "props": {"model": "interval", "label": "刷新间隔（分钟）",
-                                                              "type": "number", "min": 5}}]},
+                        {"component": "VTextField", "props": {"model": "hour", "label": "每天几点抓取（0-23）",
+                                                              "type": "number", "min": 0, "max": 23}}]},
                     {"component": "VCol", "props": {"cols": 12, "md": 3}, "content": [
                         {"component": "VTextField", "props": {"model": "uid", "label": "UID（可留空自动识别）"}}]},
                 ]},
@@ -361,7 +369,7 @@ class keepfrdsstats(_PluginBase):
             "base_url": "https://pt.keepfrds.com",
             "site_name": "朋友",
             "uid": "",
-            "interval": 30,
+            "hour": 8,
             "write_mp": True,
         }
 
