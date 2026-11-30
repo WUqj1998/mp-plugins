@@ -46,14 +46,16 @@ def _html_to_text(raw: str) -> str:
     return re.sub(r"[ \t\u00a0]+", " ", txt)
 
 
-def _size_to_bytes(text: Optional[str]) -> Optional[float]:
+def _size_to_bytes(text: Optional[str]) -> Optional[int]:
+    """把「3.612 TB」这类文本换成整数字节；必须取整，double 小数会让 MP 的
+    SiteUserData 校验（upload/download 声明为 int）失败，进而整页 500。"""
     if not text:
         return None
     m = re.match(r"\s*([\d.]+)\s*([KMGT])i?B", text, re.I)
     if not m:
         return None
     try:
-        return float(m.group(1)) * _UNIT[m.group(2).upper()]
+        return round(float(m.group(1)) * _UNIT[m.group(2).upper()])
     except (KeyError, ValueError):
         return None
 
@@ -122,7 +124,7 @@ class keepfrdsstats(_PluginBase):
     plugin_name = "朋友站点数据"
     plugin_desc = "抓取 PT@KEEPFRDS 个人页（含做种数裸数字），补齐 MP 站点数据里缺失/为 0 的字段"
     plugin_icon = "mdi-account-sync"
-    plugin_version = "1.0.1"
+    plugin_version = "1.0.2"
     plugin_author = "local"
     plugin_config_prefix = "keepfrdsstats_"
     plugin_order = 40
