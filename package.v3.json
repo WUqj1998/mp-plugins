@@ -94,5 +94,20 @@
       "v1.0.1": "改为每天 8:00 抓取一次（原 30 分钟）；MP 全站刷新后按缓存补写做种数，不再额外发请求",
       "v1.0.2": "修复：上传/下载量按字节取整后再写回，避免小数写入 siteuserdata 触发 MP 的 SiteUserData 校验失败（站点管理页报未知错误）"
     }
+  },
+  "autosigninlocal": {
+    "name": "站点自动签到（本地版）",
+    "description": "自动模拟登录、签到站点。以官方 AutoSignIn 3.0.15 为基线的本地定制版：空周期时改为每天在 9-18 点窗口内随机执行一次（官方为 9-23 点随机两次）；定时触发按当日去重，重启不会同日重复签到。【来源：站点自动签到 AutoSignIn（https://github.com/jxxghp/MoviePilot-Plugins）；AI 辅助本地定制】",
+    "labels": "站点,签到",
+    "version": "3.0.17",
+    "icon": "signin.png",
+    "author": "WUqj1998",
+    "level": 2,
+    "release": true,
+    "system_version": ">=3.0.0",
+    "v3": true,
+    "history": {
+      "v3.0.16": "基于官方 3.0.15 的本地定制：空周期随机执行次数 2→1、窗口 9-23→9-18；独立插件 ID（AutoSignInLocal）使其不被 MP 升级覆盖。"
+    }
   }
 }
